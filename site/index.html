@@ -6,97 +6,266 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VC4QI</title>
 <meta name="description" content="VC4QI: Verifiable Credentials for Quality Infrastructure. A research reference implementation for evaluating reliance on accreditation, certification and reference-material credentials.">
+<link rel="preload" href="assets/fonts/noto-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root{
-  --petrol:#00556E; --dark:#002832; --cyan:#00AFF0; --red:#D2001E;
-  --paper:#FFFFFF; --wash:#F1F3F4; --tcyan:#E1F4FC; --line:#DADEE1; --ink:#14232A; --muted:#56656D; --link:#00556E;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+/* QI Data Lab design (see qi-data-lab.github.io design/README.md): the films' language on the web.
+   BAM template palette, Noto Sans, cards with a coloured edge, check chips, soft depth, Manim-like easing. */
+@font-face { font-family: "Noto Sans"; src: url(assets/fonts/noto-sans-regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Noto Sans"; src: url(assets/fonts/noto-sans-bold.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+:root {
+  --ink: #002832; --petrol: #00556E; --cyan: #00AFF0; --cyan-d: #00789F; --red: #D2001E;
+  --green: #8CB40F; --green-t: #EEF5DD; --green-tx: #3F5700;
+  --amber: #E9A400; --amber-t: #FDF2D4; --amber-tx: #6E4E00;
+  --petrol-t: #E3EDF0; --band: #F2F4F5; --line: #C5CED2; --line-l: #E1E7EA; --grey: #56666D;
+  --paper: #fff; --card: #fff; --link: #00556E; --dots: #dfe6e9; --on-petrol: #fff;
+  --r-s: 8px; --r-m: 14px; --r-l: 20px;
+  --shadow: 0 1px 2px rgba(0, 40, 50, .06), 0 6px 18px rgba(0, 40, 50, .07);
+  --shadow-l: 0 2px 4px rgba(0, 40, 50, .05), 0 16px 40px rgba(0, 40, 50, .10);
+  --smooth: cubic-bezier(.45, 0, .2, 1);
+  --sans: "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){ --paper:#0E1A1F; --wash:#15252C; --tcyan:#0F2F3C; --line:#26363E; --ink:#E6ECEE; --muted:#9AAAB1; --link:#3FB6D6; --petrol:#0A6A86; }
+/* dark: same roles, night surfaces (the docs pages follow the same switch) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #E6ECEE; --petrol: #0A6A86; --cyan-d: #1C8FB5; --green-t: #24331A; --green-tx: #C6E37A; --amber-t: #3A2E10; --amber-tx: #F5D27A;
+    --petrol-t: #15313B; --band: #12232A; --line: #34474F; --line-l: #22343B; --grey: #9AAAB1;
+    --paper: #0E1A1F; --card: #15252C; --link: #3FB6D6; --dots: #1E3038;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .35); --shadow-l: 0 2px 4px rgba(0, 0, 0, .4), 0 16px 40px rgba(0, 0, 0, .45);
+    color-scheme: dark;
+  }
 }
-:root[data-theme="dark"]{ --paper:#0E1A1F; --wash:#15252C; --tcyan:#0F2F3C; --line:#26363E; --ink:#E6ECEE; --muted:#9AAAB1; --link:#3FB6D6; --petrol:#0A6A86; }
-*,*::before,*::after{ box-sizing:border-box; }
-html{ -webkit-text-size-adjust:100%; }
-body{ margin:0; background:var(--paper); color:var(--ink); font:16px/1.55 var(--sans); }
-.wrap{ max-width:72rem; margin:0 auto; padding:0 16px; }
-@media (min-width:48rem){ .wrap{ padding:0 2rem; } }
-a{ color:var(--link); text-underline-offset:3px; }
-:focus-visible{ outline:3px solid var(--cyan); outline-offset:2px; border-radius:4px; }
-p{ margin:.5rem 0; }
-.muted{ color:var(--muted); font-size:.92rem; }
+:root[data-theme="dark"] {
+  --ink: #E6ECEE; --petrol: #0A6A86; --cyan-d: #1C8FB5; --green-t: #24331A; --green-tx: #C6E37A; --amber-t: #3A2E10; --amber-tx: #F5D27A;
+  --petrol-t: #15313B; --band: #12232A; --line: #34474F; --line-l: #22343B; --grey: #9AAAB1;
+  --paper: #0E1A1F; --card: #15252C; --link: #3FB6D6; --dots: #1E3038;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .35); --shadow-l: 0 2px 4px rgba(0, 0, 0, .4), 0 16px 40px rgba(0, 0, 0, .45);
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+/* type grows a little with wide windows (16 px at 1280 px, 18 px at 1920 px, at most 19 px) and never
+   drops below the browser's own size, so browser zoom and font settings keep working */
+html { font-size: clamp(100%, .3125vw + .75rem, 118.75%); }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1rem/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, figure, ul, dl, dd { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: var(--link); text-underline-offset: .22em; text-decoration-thickness: 1px; }
+a:hover { color: var(--red); }
+:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; border-radius: 4px; }
+[id] { scroll-margin-top: 5rem; }
+code { font: .88em var(--mono); }
+.wrap { width: min(76rem, calc(100% - 2.5rem)); margin-inline: auto; }
+.skip { position: absolute; left: .75rem; top: .75rem; transform: translateY(-200%); background: var(--card); padding: .6rem 1rem; z-index: 9; }
+.skip:focus { transform: none; }
 
-/* masthead */
-.masthead{ border-bottom:1px solid var(--line); font-size:.85rem; color:var(--muted); }
-.masthead .wrap{ display:flex; justify-content:space-between; align-items:center; gap:1rem; min-height:3rem; }
-.masthead strong{ color:var(--red); letter-spacing:.02em; flex:none; }
-.masthead nav{ display:flex; gap:.4rem 1rem; flex-wrap:wrap; justify-content:flex-end; }
-.masthead nav a{ color:var(--muted); text-decoration:none; }
-.masthead nav a:hover{ color:var(--link); text-decoration:underline; }
-@media (max-width:36rem){ .masthead .wrap{ flex-direction:column; align-items:flex-start; gap:.1rem; padding-top:.5rem; padding-bottom:.5rem; } .masthead nav{ justify-content:flex-start; } }
+.label { display: inline-flex; align-items: center; gap: .6rem; color: var(--link); font-size: .78rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.label::before { content: ""; width: 1.6rem; height: 3px; border-radius: 2px; background: var(--red); flex: none; }
+h1 { font-size: clamp(2.6rem, 6vw, 4.4rem); line-height: 1; letter-spacing: -.03em; }
+h2 { font-size: clamp(1.7rem, 3.2vw, 2.4rem); line-height: 1.12; letter-spacing: -.015em; }
+h3 { font-size: 1.15rem; line-height: 1.3; }
+.lead { font-size: clamp(1.06rem, 1.5vw, 1.22rem); line-height: 1.55; }
+.muted { color: var(--grey); }
+
+.btn { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.9rem; padding: .6rem 1.2rem; border-radius: var(--r-s); border: 2px solid var(--petrol); background: var(--petrol); color: var(--on-petrol); font-weight: 700; text-decoration: none; transition: background .2s, transform .2s var(--smooth); }
+.btn:hover { filter: brightness(1.12); color: var(--on-petrol); transform: translateY(-1px); }
+.btn.ghost { background: transparent; color: var(--link); }
+.btn.ghost:hover { background: var(--petrol-t); filter: none; }
+.go { font-weight: 700; text-decoration: none; }
+.go::after { content: " →"; }
+.go:hover { text-decoration: underline; }
+
+.chip { display: inline-flex; align-items: center; gap: .3rem; padding: .1rem .55rem; border-radius: 999px; font-size: .74rem; font-weight: 700; line-height: 1.6; white-space: nowrap; }
+.chip.ok { background: var(--green-t); color: var(--green-tx); }
+.chip.ok::before { content: "✓"; }
+.chip.info { background: var(--petrol-t); color: var(--link); }
+
+/* header */
+.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line-l); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; min-height: 4rem; }
+.brand { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; }
+.brand strong { color: var(--red); font-size: 1.15rem; letter-spacing: .02em; }
+.brand a { color: var(--grey); font-size: .85rem; text-decoration: none; }
+.brand a:hover { color: var(--link); text-decoration: underline; }
+.top nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .2rem 1.4rem; }
+.top nav a { color: var(--ink); font-size: .92rem; font-weight: 700; text-decoration: none; }
+.top nav a:hover { color: var(--link); text-decoration: underline; }
+@media (max-width: 44rem) { .top .wrap { flex-direction: column; align-items: flex-start; gap: .25rem; padding-block: .6rem; } .top nav { justify-content: flex-start; gap: .2rem 1.1rem; } .top { position: static; } }
 
 /* hero */
-.hero{ display:grid; gap:2rem; align-items:center; padding:2.4rem 0 2rem; }
-@media (min-width:56rem){ .hero{ grid-template-columns:minmax(0,1fr) auto; gap:3rem; padding:3.5rem 0 2.5rem; } }
-h1{ font-size:clamp(2rem, 5vw, 3rem); line-height:1.1; margin:0; letter-spacing:-.01em; }
-h1 span{ display:block; font-size:.42em; font-weight:500; color:var(--muted); margin-top:.5rem; letter-spacing:0; }
-.lead{ font-size:clamp(1.05rem, 1.6vw, 1.2rem); margin:1.1rem 0 0; max-width:42rem; }
-.hero .muted{ max-width:42rem; }
-.actions{ display:flex; flex-wrap:wrap; gap:.6rem; margin-top:1.4rem; }
-.btn{ display:inline-block; background:var(--petrol); color:#fff; text-decoration:none; font-weight:650; padding:.65rem 1.15rem; border-radius:8px; border:2px solid var(--petrol); }
-.btn:hover{ filter:brightness(1.1); }
-.btn.ghost{ background:transparent; color:var(--link); }
-.scan{ display:none; }
-@media (min-width:56rem){
-  .scan{ display:block; margin:0; padding:1.1rem 1.1rem .8rem; background:var(--tcyan); border:2px solid var(--cyan); border-radius:14px; text-align:center; }
+.hero { padding: clamp(2rem, 4vw, 3.5rem) 0 clamp(2.5rem, 5vw, 4rem); background: radial-gradient(circle at 1px 1px, var(--dots) 1px, transparent 1.2px) 0 0 / 24px 24px; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: center; }
+/* on wide screens the opening fills the first screen below the header, up to 50rem tall */
+@media (min-width: 60.01rem) {
+  .hero { display: grid; align-items: center; min-height: min(calc(100vh - 4rem), 50rem); min-height: min(calc(100svh - 4rem), 50rem); padding-block: clamp(1rem, 3vh, 2.5rem); }
+  .hero h1 { font-size: clamp(2.6rem, min(6vw, 9vh), 4.4rem); }
 }
-.scan img{ width:11rem; height:11rem; display:block; background:#fff; border-radius:8px; padding:.3rem; }
-.scan figcaption{ font-size:.82rem; color:var(--muted); margin-top:.5rem; }
-.scan figcaption b{ display:block; color:var(--ink); font-size:.9rem; }
+.hero .copy { padding-block: .5rem; background: linear-gradient(90deg, var(--paper) 70%, transparent); }
+.hero .copy > * + * { margin-top: clamp(.7rem, 1.8vh, 1.1rem); }
+.hero .sub { color: var(--link); font-size: clamp(1.05rem, 1.6vw, 1.3rem); font-weight: 700; margin-top: .6rem; }
+.hero .actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: clamp(1rem, 2.6vh, 1.7rem); }
+@media (max-width: 60rem) { .hero .wrap { grid-template-columns: 1fr; } .hero .copy { background: var(--paper); } }
+
+/* the chain: the films' central picture, in DOM */
+.stage { position: relative; padding: clamp(1rem, 2.2vh, 1.4rem) 1.3rem; border-radius: var(--r-l); background: var(--card); box-shadow: var(--shadow-l); }
+.stage-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .75rem; }
+.stage-head .label { font-size: .7rem; }
+.replay { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .65rem; border: 1.5px solid var(--line); border-radius: 999px; background: var(--card); color: var(--link); font: 700 .75rem var(--sans); cursor: pointer; }
+.replay:hover { border-color: var(--petrol); }
+.replay::before { content: "↻"; font-size: .95rem; }
+.replay[hidden] { display: none; }
+.chain { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); gap: 0 1.2rem; }
+.links { display: grid; }
+.node { position: relative; display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: .7rem; align-items: center; padding: .5rem .8rem .5rem 1rem; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--shadow); }
+.node::before { content: ""; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 4px; border-radius: 3px; background: var(--cyan); }
+.node img { width: 2.4rem; height: 2.4rem; object-fit: contain; border-radius: 6px; background: #fff; }
+.node b { display: block; font-size: .95rem; line-height: 1.2; }
+.node small { display: block; color: var(--grey); font-size: .74rem; }
+.node .checks { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
+.node.root { border-color: var(--ink); }
+.node.root::before { background: var(--petrol); }
+.clasp { display: grid; place-items: center; height: 1.3rem; }
+.clasp svg { width: 1.6rem; height: 1.1rem; }
+.side { display: flex; flex-direction: column; justify-content: flex-end; gap: .9rem; }
+.trust { padding: .7rem .85rem; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); font-size: .78rem; }
+.trust p { font-size: .66rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; margin-bottom: .3rem; }
+.trust li { display: flex; gap: .4rem; align-items: center; }
+.trust li::before { content: ""; width: 1.5rem; height: .85rem; flex: none; border-radius: 999px; background: radial-gradient(circle at calc(100% - .43rem) 50%, #fff .27rem, transparent .29rem), var(--green-tx); }
+.verifier { border: 2px solid var(--ink); }
+.verifier::before { background: var(--ink); }
+.verdict { display: grid; grid-template-columns: auto 1fr; gap: .2rem .6rem; align-items: center; padding: .7rem .85rem; border-radius: 12px; background: var(--band); font-size: .78rem; }
+.verdict .qn { display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: .7rem; font-weight: 700; }
+.verdict .accept { grid-column: 1 / -1; justify-self: start; margin-top: .35rem; font-size: .85rem; padding: .2rem .8rem; }
+.stage figcaption { margin-top: .75rem; font-size: .78rem; color: var(--grey); }
+@media (max-width: 34rem) { .chain { grid-template-columns: 1fr; } .side { margin-top: 1rem; } }
+/* short windows, such as a laptop or 150 % browser zoom: the opening keeps fitting on one screen */
+@media (min-width: 60.01rem) and (max-height: 44rem) {
+  .hero .define { padding: .55rem .85rem; font-size: .92rem; }
+  .hero .lead { font-size: 1.02rem; }
+  .node { padding-block: .38rem; }
+  .node .checks { margin-top: .15rem; }
+  .node .chip { font-size: .7rem; }
+  .clasp { height: 1.05rem; }
+  .stage-head { margin-bottom: .5rem; }
+  .stage figcaption { margin-top: .5rem; font-size: .74rem; }
+  .verdict { padding: .55rem .75rem; }
+}
+
+
+/* motion: each piece is created in order, then the checks arrive */
+.anim .stage .node, .anim .stage .clasp, .anim .stage .trust, .anim .stage .verdict { opacity: 0; transform: translateY(10px) scale(.98); }
+.anim .stage .chip, .anim .stage .verdict .accept { opacity: 0; transform: scale(.6); }
+.anim .stage.play .node, .anim .stage.play .clasp, .anim .stage.play .trust, .anim .stage.play .verdict { animation: create .7s var(--smooth) forwards; animation-delay: var(--t); }
+.anim .stage.play .chip, .anim .stage.play .verdict .accept { animation: pop .35s var(--smooth) forwards; animation-delay: var(--t); }
+.anim .stage.play .node.checked { animation: create .7s var(--smooth) forwards, verify .5s var(--smooth) forwards; animation-delay: var(--t), var(--v); }
+.anim .stage.play .node.checked::before { animation: edge .5s var(--smooth) forwards; animation-delay: var(--v); }
+@keyframes create { to { opacity: 1; transform: none; } }
+@keyframes pop { 60% { opacity: 1; transform: scale(1.12); } to { opacity: 1; transform: none; } }
+@keyframes verify { to { border-color: var(--green); } }
+@keyframes edge { to { background: var(--green); } }
+.anim [data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity .8s var(--smooth), transform .8s var(--smooth); transition-delay: var(--d, 0s); }
+.anim [data-reveal].in { opacity: 1; transform: none; }
+html:not(.anim) .node.checked { border-color: var(--green); }
+html:not(.anim) .node.checked::before { background: var(--green); }
 
 /* sections */
-section{ padding:2rem 0; border-top:1px solid var(--line); }
-h2{ font-size:1.3rem; margin:0 0 .3rem; }
-.intro{ margin:0 0 1.1rem; color:var(--muted); max-width:46rem; }
+.sec { padding: clamp(3.2rem, 6.5vw, 5.5rem) 0; }
+.sec.band { background: var(--band); }
+.sec-head { display: grid; gap: .9rem; max-width: 46rem; margin-bottom: clamp(1.8rem, 3.5vw, 2.6rem); }
+.sec-head p { color: var(--grey); font-size: 1.05rem; }
 
-/* try it */
-.try{ display:grid; gap:1rem; grid-template-columns:repeat(auto-fit, minmax(17rem, 1fr)); }
-.tile{ display:flex; flex-direction:column; gap:.4rem; padding:1.1rem 1.2rem 1rem; border-radius:12px; background:var(--wash); color:var(--ink); text-decoration:none; border:2px solid transparent; }
-.tile:hover{ border-color:var(--cyan); background:var(--tcyan); }
-.tile .tag{ font-size:.74rem; font-weight:650; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
-.tile b{ font-size:1.1rem; }
-.tile p{ margin:0; font-size:.94rem; color:var(--muted); flex:1; }
-.tile .go{ margin-top:.5rem; font-weight:650; color:var(--link); }
-.tile.main{ background:var(--tcyan); border-color:var(--cyan); }
+/* films */
+.films { display: grid; gap: clamp(2rem, 4vw, 3.2rem); }
+.film { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(1.4rem, 3vw, 2.6rem); align-items: center; }
+.film:nth-child(even) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); }
+.film:nth-child(even) .screen { order: 2; }
+.screen { border-radius: 16px; overflow: hidden; background: #fff; box-shadow: var(--shadow-l); outline: 1px solid var(--line-l); }
+.screen video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #fff; }
+.film-text { display: grid; gap: .8rem; justify-items: start; }
+.film-text .chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.film-text h3 { font-size: 1.45rem; line-height: 1.22; }
+.film-text p { color: var(--grey); }
+.film-text .note { padding: .7rem .9rem; border-radius: 10px; background: var(--card); border-left: 4px solid var(--amber); font-size: .9rem; color: var(--ink); }
+.film-do { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1.2rem; margin-top: .3rem; }
+.cc { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.9rem; padding: .5rem .9rem; border: 2px solid var(--petrol); border-radius: var(--r-s); background: var(--card); color: var(--link); font: 700 .92rem var(--sans); cursor: pointer; }
+.cc[hidden] { display: none; }
+.cc::before { content: "CC"; padding: 0 .28rem; border: 1.5px solid currentColor; border-radius: 3px; font-size: .68rem; }
+.cc::after { content: "off"; font-weight: 400; color: var(--grey); }
+.cc[aria-pressed="true"] { background: var(--petrol); color: var(--on-petrol); }
+.cc[aria-pressed="true"]::after { content: "on"; color: #BFEAFB; }
+@media (max-width: 56rem) { .film, .film:nth-child(even) { grid-template-columns: 1fr; } .film:nth-child(even) .screen { order: 0; } }
 
-/* questions */
-.cards{ display:grid; gap:.7rem; grid-template-columns:repeat(auto-fit, minmax(10.5rem, 1fr)); }
-.card{ background:var(--wash); border-radius:10px; padding:.85rem .95rem; }
-.card b{ display:block; margin-bottom:.2rem; }
-.card p{ margin:0; font-size:.9rem; color:var(--muted); }
-.note{ margin-top:.9rem; }
+/* try it: scene cards */
+.try { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.tile { display: flex; flex-direction: column; gap: .6rem; padding: 0 1.4rem 1.4rem; border-radius: var(--r-m); background: var(--card); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; overflow: hidden; border: 2px solid transparent; transition: transform .25s var(--smooth), box-shadow .25s var(--smooth), border-color .25s; }
+.tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-l); border-color: var(--cyan); color: var(--ink); }
+.tile .art { display: grid; place-items: center; gap: .3rem; grid-auto-flow: column; margin: 0 -1.4rem .4rem; height: 8.5rem; background: var(--petrol-t); border-top: 5px solid var(--petrol); }
+.tile .art img { height: 5.6rem; width: auto; }
+.tile.main { border-color: var(--cyan); }
+.tile.main .art { border-top-color: var(--cyan); }
+.tile .kind { color: var(--cyan-d); font-size: .74rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.tile p { color: var(--grey); font-size: .95rem; }
+.tile .grow { flex: 1; }
+.tile .fixture { padding-left: .6rem; border-left: 3px solid var(--amber); font-size: .85rem; }
+.tile .go { color: var(--link); margin-top: .2rem; }
+.try-note { margin-top: 1.2rem; color: var(--grey); font-size: .92rem; }
+@media (max-width: 60rem) { .try { grid-template-columns: 1fr; } }
 
-/* status and links */
-.two{ display:grid; gap:2rem; }
-@media (min-width:56rem){ .two{ grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:3rem; } }
-.status{ border-left:4px solid var(--petrol); padding:.1rem 0 .1rem 1rem; margin-top:.6rem; }
-ul.links{ list-style:none; padding:0; margin:.6rem 0 0; }
-ul.links li{ padding:.45rem 0; border-bottom:1px solid var(--line); }
-ul.links li:first-child{ border-top:1px solid var(--line); }
-ul.links li span{ display:block; font-size:.85rem; color:var(--muted); }
-code{ font:.88em var(--mono); }
+/* the six questions, as the verifier's check nodes */
+.questions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.qcard { position: relative; display: grid; grid-template-columns: 2.4rem 1fr; gap: .2rem .9rem; padding: 1rem 1.1rem 1rem 1.3rem; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--shadow); }
+.qcard::before { content: ""; position: absolute; left: 6px; top: 10px; bottom: 10px; width: 4px; border-radius: 3px; background: var(--petrol); }
+.qcard .n { grid-row: span 2; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--ink); color: var(--paper); font-weight: 700; }
+.qcard b { font-size: 1.05rem; }
+.qcard p { color: var(--grey); font-size: .92rem; }
+.outcomes { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; margin-top: 1.4rem; color: var(--grey); font-size: .95rem; }
+.pill { padding: .2rem .75rem; border-radius: 999px; font-size: .85rem; font-weight: 700; }
+.pill.yes { background: var(--green-t); color: var(--green-tx); border: 1.5px solid var(--green); }
+.pill.rej { background: #FBE7EA; color: #8C0014; border: 1.5px solid #E9A3AE; }
+.pill.no { background: var(--band); color: var(--grey); border: 1.5px solid var(--line); }
+@media (max-width: 60rem) { .questions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 36rem) { .questions { grid-template-columns: 1fr; } }
 
-footer{ border-top:1px solid var(--line); padding:1.2rem 0 2.5rem; font-size:.84rem; color:var(--muted); }
-footer .wrap{ display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem 2rem; }
-footer p{ margin:0; }
+/* status and reading: the films' end card */
+.endrow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: start; }
+.card { position: relative; padding: 1.2rem 1.4rem 1.2rem 1.7rem; border: 1.5px solid var(--line); border-radius: var(--r-m); background: var(--card); box-shadow: var(--shadow); }
+.card::before { content: ""; position: absolute; left: 7px; top: 12px; bottom: 12px; width: 4px; border-radius: 3px; background: var(--petrol); }
+.card .k { color: var(--grey); font-size: .66rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; margin-bottom: .5rem; }
+.card p + p { margin-top: .8rem; }
+.card .proof { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: 1rem; }
+.readlist li { display: grid; padding: .6rem 0; border-bottom: 1px solid var(--line-l); }
+.readlist li:last-child { border-bottom: 0; }
+.readlist a { font-weight: 700; }
+.readlist span { color: var(--grey); font-size: .88rem; }
+.stack { display: grid; gap: 1rem; }
+.scan { display: none; }
+@media (min-width: 56rem) { .scan { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center; } }
+.scan img { width: 6.5rem; height: 6.5rem; padding: .25rem; border-radius: 8px; background: #fff; }
+.scan b { display: block; }
+.scan span { color: var(--grey); font-size: .85rem; }
+@media (max-width: 56rem) { .endrow { grid-template-columns: 1fr; } }
+
+footer { padding: 2rem 0 2.6rem; background: #002832; color: #C9D6DB; font-size: .88rem; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .6rem 2rem; }
+footer a { color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .anim [data-reveal], .anim .stage * { opacity: 1 !important; transform: none !important; animation: none !important; transition: none !important; }
+  .anim .stage .node.checked { border-color: var(--green); }
+  .anim .stage .node.checked::before { background: var(--green); }
+  .tile, .btn { transition: none; }
+}
 </style>
 </head>
 <body>
-<header class="masthead">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
   <div class="wrap">
-    <strong>VC4QI</strong>
+    <div class="brand"><strong>VC4QI</strong><a href="https://qi-data-lab.github.io/">a QI Data Lab project at BAM</a></div>
     <nav aria-label="Site">
+      <a href="#films">Films</a>
       <a href="demo/">Demonstrator</a>
       <a href="docs/index.html">Documentation</a>
       <a href="docs/cite.html">Cite</a>
@@ -105,87 +274,226 @@ footer p{ margin:0; }
   </div>
 </header>
 
-<main class="wrap">
-  <div class="hero">
-    <div>
-      <h1>VC4QI<span>Verifiable Credentials for Quality Infrastructure</span></h1>
-      <p class="lead">Accreditation certificates, operational scopes, calibration and reference-material certificates can be issued as W3C Verifiable Credentials. VC4QI asks what a verifier may actually rely on when it receives them.</p>
-      <p class="muted">Credentials represent institutional authority and evidence. They do not create it. The verifier selects the profile and decides which answers it needs.</p>
-      <div class="actions">
-        <a class="btn" href="demo/">Open the demonstrator</a>
-        <a class="btn ghost" href="docs/index.html">Read the documentation</a>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap">
+      <div class="copy">
+        <h1 id="hero-title">VC4QI</h1>
+        <p class="sub">Verifiable Credentials for Quality Infrastructure</p>
+        <p class="lead">Accreditation certificates, operational scopes, calibration and reference-material certificates can be issued as W3C Verifiable Credentials. VC4QI asks what a verifier may actually rely on when it receives them.</p>
+        <p class="muted">Credentials represent institutional authority and evidence. They do not create it. The verifier selects the profile and decides which answers it needs.</p>
+        <div class="actions">
+          <a class="btn" href="demo/">Open the demonstrator</a>
+          <a class="btn ghost" href="#films">Watch the films</a>
+        </div>
       </div>
-    </div>
-    <figure class="scan">
-      <img src="assets/qr-demo.svg" alt="QR code linking to qi-data-lab.github.io/VC4QI/demo/rm/" width="176" height="176">
-      <figcaption><b>Scan to open the RM story</b>qi-data-lab.github.io/VC4QI/demo/rm/</figcaption>
-    </figure>
-  </div>
 
-  <section aria-labelledby="h-try">
-    <h2 id="h-try">Try it</h2>
-    <p class="intro">Everything runs in your browser: the repository's own evaluators on signed test credentials, with no server and nothing fetched.</p>
-    <div class="try">
-      <a class="tile main" href="demo/rm/">
-        <span class="tag">Story</span>
-        <b>Reference material, top to bottom</b>
-        <p>From the state and Global ACI through the accreditation body to one certified value. Suspend an accreditation, withdraw the study or edit a value, and choose whom the verifier trusts.</p>
-        <span class="go">Open the RM story →</span>
-      </a>
-      <a class="tile" href="demo/gs/">
-        <span class="tag">Story</span>
-        <b>GS mark to product passport</b>
-        <p>The GS body, its test reports and the certificate behind a mark in a product passport. Revoke the body's authority, withdraw the certificate or edit the serial, and see what still holds.</p>
-        <span class="go">Open the GS story →</span>
-      </a>
-      <a class="tile" href="demo/examples/#rm">
-        <span class="tag">Examples</span>
-        <b>Four cases, one verifier</b>
-        <p>A certified reference material (M375a), calibration certificates (DCC), a GS certificate and a product passport. Switch the verifier, tamper with a credential or leave one out, and watch the six answers change.</p>
-        <span class="go">Open the examples →</span>
-      </a>
+      <figure class="stage" aria-labelledby="stage-cap">
+        <div class="stage-head">
+          <span class="label">The chain behind one certified value</span>
+          <button class="replay" type="button" hidden>Replay</button>
+        </div>
+        <div class="chain">
+          <div class="links">
+            <div class="node root checked" style="--t:.1s;--v:2.6s"><img src="assets/ill/actor-state.webp" alt=""><div><b>Appointment</b><small>Germany → DAkkS</small><div class="checks"><span class="chip ok" style="--t:2.3s">signature</span><span class="chip ok" style="--t:2.45s">my root</span></div></div></div>
+            <div class="clasp" style="--t:.5s" aria-hidden="true"><svg viewBox="0 0 26 16"><circle cx="9" cy="8" r="6" fill="none" stroke="#00AFF0" stroke-width="2.2"/><circle cx="17" cy="8" r="6" fill="none" stroke="#00AFF0" stroke-width="2.2"/></svg></div>
+            <div class="node checked" style="--t:.6s;--v:3.1s"><img src="assets/ill/actor-accreditation-body.webp" alt=""><div><b>Accreditation</b><small>DAkkS → BAM</small><div class="checks"><span class="chip ok" style="--t:2.8s">signature</span><span class="chip ok" style="--t:2.95s">in scope</span></div></div></div>
+            <div class="clasp" style="--t:1s" aria-hidden="true"><svg viewBox="0 0 26 16"><circle cx="9" cy="8" r="6" fill="none" stroke="#00AFF0" stroke-width="2.2"/><circle cx="17" cy="8" r="6" fill="none" stroke="#00AFF0" stroke-width="2.2"/></svg></div>
+            <div class="node checked" style="--t:1.1s;--v:3.6s"><img src="assets/ill/digital-register.webp" alt=""><div><b>Scope list</b><small>BAM → BAM · arsenic 50 to 500 mg/kg</small><div class="checks"><span class="chip ok" style="--t:3.3s">valid</span><span class="chip ok" style="--t:3.45s">in scope</span></div></div></div>
+            <div class="clasp" style="--t:1.5s" aria-hidden="true"><svg viewBox="0 0 26 16"><circle cx="9" cy="8" r="6" fill="none" stroke="#00AFF0" stroke-width="2.2"/><circle cx="17" cy="8" r="6" fill="none" stroke="#00AFF0" stroke-width="2.2"/></svg></div>
+            <div class="node checked" style="--t:1.6s;--v:4.1s"><img src="assets/ill/brass-disc.webp" alt=""><div><b>Certificate</b><small>BAM → BAM-M375a · arsenic 178 ± 5 mg/kg</small><div class="checks"><span class="chip ok" style="--t:3.8s">signature</span><span class="chip ok" style="--t:3.95s">valid</span></div></div></div>
+          </div>
+          <div class="side">
+            <div class="trust" style="--t:2s"><p>Verifier’s trust list</p><ul><li>Germany: state appointment</li><li>Abroad: Global ACI recognition</li></ul></div>
+            <div class="node verifier" style="--t:1.9s"><img src="assets/ill/actor-verifier.webp" alt=""><div><b>Verifier</b><small>its own profile</small></div></div>
+            <div class="verdict" style="--t:4.3s">
+              <span class="qn">1</span><span>Can it establish the facts?</span>
+              <span class="qn">2</span><span>Do the facts support the claim?</span>
+              <span class="chip ok accept" style="--t:4.9s">accept</span>
+            </div>
+          </div>
+        </div>
+        <figcaption id="stage-cap">The chain behind BAM-M375a, checked link by link: every link is a credential of its own. From the reference material film and the RM story; the credentials are illustrative.</figcaption>
+      </figure>
     </div>
   </section>
 
-  <section aria-labelledby="h-q">
-    <h2 id="h-q">The questions a verifier asks</h2>
-    <p class="intro">Each answer is yes, no or cannot tell. "Cannot tell" never counts as yes, and "authorized" is a separate question from "fit for use".</p>
-    <div class="cards">
-      <div class="card"><b>Authentic?</b><p>Signed by the issuer and unchanged since.</p></div>
-      <div class="card"><b>Valid?</b><p>Inside its validity period and not revoked.</p></div>
-      <div class="card"><b>Understood?</b><p>Values, units and identifiers follow the verifier's profile.</p></div>
-      <div class="card"><b>Authorized?</b><p>The issuer may make this claim: an accreditation chain covers it.</p></div>
-      <div class="card"><b>Supported?</b><p>Required studies exist and come from their own authority.</p></div>
-      <div class="card"><b>Fit for use?</b><p>The value meets the verifier's own requirement.</p></div>
+  <section class="sec band" id="films" aria-labelledby="h-films">
+    <div class="wrap">
+      <div class="sec-head" data-reveal>
+        <span class="label">Explainer films</span>
+        <h2 id="h-films">Seven minutes from a certificate to a decision</h2>
+        <p>Each film follows one result through its chain of trust to a verifier, which decides whether it can rely on it. Both are research examples with illustrative credentials. Then try the same checks in the demonstrator.</p>
+      </div>
+      <div class="films">
+        <article class="film" aria-labelledby="h-film-rm" data-reveal>
+          <div class="screen">
+            <video id="film-rm" controls preload="none" playsinline width="1920" height="1080" poster="/assets/video/vc4qi_rm_en.jpg" aria-labelledby="h-film-rm" aria-describedby="film-rm-summary">
+              <source src="/assets/video/vc4qi_rm_en.mp4" type="video/mp4">
+              <track kind="captions" src="/assets/video/vc4qi_rm_en.vtt" srclang="en" label="English" default>
+              <p>Your browser cannot play this film. <a href="/assets/video/vc4qi_rm_en.mp4">Download it as MP4</a>.</p>
+            </video>
+          </div>
+          <div class="film-text">
+            <div class="chips"><span class="chip info">Reference material</span><span class="chip info"><time datetime="PT7M0S">7 min</time></span><span class="chip info">English subtitles</span></div>
+            <h3 id="h-film-rm">A certified reference material, from producer to verifier</h3>
+            <p id="film-rm-summary">Follows the BAM certified reference material BAM-M375a from its producer through DAkkS accreditation, and Global ACI recognition for a laboratory abroad, to a verifier.</p>
+            <p class="note">BAM-M375a is a real BAM reference material. The credentials, scope entry and homogeneity study shown are illustrative.</p>
+            <div class="film-do">
+              <button class="cc" type="button" aria-pressed="true" data-video="film-rm" hidden>Captions</button>
+              <a class="go" href="demo/rm/">Open the RM story</a>
+              <a href="/assets/video/vc4qi_rm_en.vtt">Transcript</a>
+            </div>
+          </div>
+        </article>
+        <article class="film" aria-labelledby="h-film-gs" data-reveal>
+          <div class="screen">
+            <video id="film-gs" controls preload="none" playsinline width="1920" height="1080" poster="/assets/video/vc4qi_gs_en.jpg" aria-labelledby="h-film-gs" aria-describedby="film-gs-summary film-gs-fixture">
+              <source src="/assets/video/vc4qi_gs_en.mp4" type="video/mp4">
+              <track kind="captions" src="/assets/video/vc4qi_gs_en.vtt" srclang="en" label="English" default>
+              <p>Your browser cannot play this film. <a href="/assets/video/vc4qi_gs_en.mp4">Download it as MP4</a>.</p>
+            </video>
+          </div>
+          <div class="film-text">
+            <div class="chips"><span class="chip info">GS mark</span><span class="chip info"><time datetime="PT7M13S">7 min</time></span><span class="chip info">English subtitles</span></div>
+            <h3 id="h-film-gs">A product with the GS mark, from GS body to verifier</h3>
+            <p id="film-gs-summary">Follows a hair dryer with the GS mark through the GS body, its DAkkS accreditation and its ZLS authorization, to a verifier.</p>
+            <p class="note" id="film-gs-fixture">A research example of one possible VC4QI application. The GS body, the manufacturer and the product are fictional.</p>
+            <div class="film-do">
+              <button class="cc" type="button" aria-pressed="true" data-video="film-gs" hidden>Captions</button>
+              <a class="go" href="demo/gs/">Open the GS story</a>
+              <a href="/assets/video/vc4qi_gs_en.vtt">Transcript</a>
+            </div>
+          </div>
+        </article>
+      </div>
     </div>
   </section>
 
-  <section class="two">
-    <div>
-      <h2 id="h-status">Project status</h2>
-      <div class="status">
-        <p>VC4QI is research software: a TypeScript reference library with a Python mirror, a browser demonstrator and signed example credentials. Its standards-first evaluator decides requests for reference materials, calibration certificates, statutory metrology, test reports and GS certification, and every measured value is a PTB D-SI real.</p>
-        <p class="muted">The accreditation bodies, laboratories, scopes, methods and keys are fictional fixtures. No production service, accreditation infrastructure or external endorsement is claimed.</p>
+  <section class="sec" id="try" aria-labelledby="h-try">
+    <div class="wrap">
+      <div class="sec-head" data-reveal>
+        <span class="label">Try it</span>
+        <h2 id="h-try">Play the verifier in your browser</h2>
+        <p>Everything runs in your browser: the repository's own evaluators on signed test credentials, with no server and nothing fetched.</p>
+      </div>
+      <div class="try">
+        <a class="tile main" href="demo/rm/" data-reveal style="--d:.05s">
+          <span class="art"><img src="assets/ill/brass-disc.webp" alt=""></span>
+          <span class="kind">Story</span>
+          <h3>Reference material, top to bottom</h3>
+          <p class="grow">From the state and Global ACI through the accreditation body to one certified value. Suspend an accreditation, withdraw the study or edit a value, and choose whom the verifier trusts.</p>
+          <span class="go">Open the RM story</span>
+        </a>
+        <a class="tile" href="demo/gs/" data-reveal style="--d:.15s">
+          <span class="art"><img src="assets/ill/hair-dryer.webp" alt=""><img src="assets/ill/passport-phone.webp" alt=""></span>
+          <span class="kind">Story</span>
+          <h3>GS mark to product passport</h3>
+          <p class="grow">The GS body, its test reports and the certificate behind a mark in a product passport. Revoke the body's authority, withdraw the certificate or edit the serial, and see what still holds.</p>
+          <p class="fixture">A research example: the GS body, manufacturer and product are fictional.</p>
+          <span class="go">Open the GS story</span>
+        </a>
+        <a class="tile" href="demo/examples/#rm" data-reveal style="--d:.25s">
+          <span class="art"><img src="assets/ill/actor-verifier.webp" alt=""></span>
+          <span class="kind">Examples</span>
+          <h3>Four cases, one verifier</h3>
+          <p class="grow">A certified reference material (M375a), calibration certificates (DCC), a GS certificate and a product passport. Switch the verifier, tamper with a credential or leave one out, and watch the six answers change.</p>
+          <span class="go">Open the examples</span>
+        </a>
       </div>
     </div>
-    <div>
-      <h2 id="h-more">Read more</h2>
-      <ul class="links">
-        <li><a href="docs/index.html">Documentation</a><span>Overview, reliance model, use cases, API and architecture</span></li>
-        <li><a href="docs/model.html">Reliance model</a><span>The rules a verifier applies before relying on a credential</span></li>
-        <li><a href="docs/status.html">Status</a><span>What runs today, the acceptance ledger and open issues</span></li>
-        <li><a href="https://github.com/QI-Data-Lab/VC4QI">Source code on GitHub</a><span>Code under Apache-2.0, documentation under CC BY 4.0</span></li>
-        <li><a href="docs/cite.html">How to cite</a><span>The paper and the software, with BibTeX</span></li>
-      </ul>
+  </section>
+
+  <section class="sec band" id="questions" aria-labelledby="h-q">
+    <div class="wrap">
+      <div class="sec-head" data-reveal>
+        <span class="label">The verifier’s questions</span>
+        <h2 id="h-q">Six answers before relying on a credential</h2>
+        <p>Each answer is yes, no or cannot tell. "Cannot tell" never counts as yes, and "authorized" is a separate question from "fit for use".</p>
+      </div>
+      <div class="questions">
+        <div class="qcard" data-reveal style="--d:.02s"><span class="n">1</span><b>Authentic?</b><p>Signed by the issuer and unchanged since.</p></div>
+        <div class="qcard" data-reveal style="--d:.08s"><span class="n">2</span><b>Valid?</b><p>Inside its validity period and not revoked.</p></div>
+        <div class="qcard" data-reveal style="--d:.14s"><span class="n">3</span><b>Understood?</b><p>Values, units and identifiers follow the verifier's profile.</p></div>
+        <div class="qcard" data-reveal style="--d:.2s"><span class="n">4</span><b>Authorized?</b><p>The issuer may make this claim: an accreditation chain covers it.</p></div>
+        <div class="qcard" data-reveal style="--d:.26s"><span class="n">5</span><b>Supported?</b><p>Required studies exist and come from their own authority.</p></div>
+        <div class="qcard" data-reveal style="--d:.32s"><span class="n">6</span><b>Fit for use?</b><p>The value meets the verifier's own requirement.</p></div>
+      </div>
+      <p class="outcomes" data-reveal>Together they give the decision the films show: <span class="pill yes">accept</span><span class="pill rej">reject</span><span class="pill no">not established</span></p>
+    </div>
+  </section>
+
+  <section class="sec" id="status" aria-labelledby="h-status">
+    <div class="wrap endrow">
+      <div data-reveal>
+        <div class="sec-head">
+          <span class="label">Project status</span>
+          <h2 id="h-status">Research software, openly built</h2>
+        </div>
+        <div class="card">
+          <p>VC4QI is research software: a TypeScript reference library with a Python mirror, a browser demonstrator and signed example credentials. Its standards-first evaluator decides requests for reference materials, calibration certificates, statutory metrology, test reports and GS certification, and every measured value is a PTB D-SI real.</p>
+          <p class="muted">The accreditation bodies, laboratories, scopes, methods and keys are fictional fixtures. No production service, accreditation infrastructure or external endorsement is claimed.</p>
+          <div class="proof"><span class="chip ok">Apache-2.0 code</span><span class="chip ok">CC BY 4.0 documentation</span><span class="chip ok">runs in your browser</span></div>
+        </div>
+      </div>
+      <div class="stack" data-reveal style="--d:.1s">
+        <div class="card">
+          <p class="k">Read more</p>
+          <ul class="readlist">
+            <li><a href="docs/index.html">Documentation</a><span>Overview, reliance model, use cases, API and architecture</span></li>
+            <li><a href="docs/model.html">Reliance model</a><span>The rules a verifier applies before relying on a credential</span></li>
+            <li><a href="docs/status.html">Status</a><span>What runs today, the acceptance ledger and open issues</span></li>
+            <li><a href="https://github.com/QI-Data-Lab/VC4QI">Source code on GitHub</a><span>Code under Apache-2.0, documentation under CC BY 4.0</span></li>
+            <li><a href="docs/cite.html">How to cite</a><span>The paper and the software, with BibTeX</span></li>
+          </ul>
+        </div>
+        <figure class="card scan">
+          <img src="assets/qr-demo.svg" alt="QR code linking to qi-data-lab.github.io/VC4QI/demo/rm/" width="104" height="104">
+          <figcaption><b>Scan to open the RM story on a phone</b><span>qi-data-lab.github.io/VC4QI/demo/rm/</span></figcaption>
+        </figure>
+      </div>
     </div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <p>Mehran Monavari · <a href="https://github.com/QI-Data-Lab/VC4QI">github.com/QI-Data-Lab/VC4QI</a></p>
+    <p>Mehran Monavari · <a href="https://qi-data-lab.github.io/">QI Data Lab</a> at BAM · <a href="https://github.com/QI-Data-Lab/VC4QI">github.com/QI-Data-Lab/VC4QI</a></p>
     <p>This site is static. It sets no cookies and loads nothing from third parties.</p>
   </div>
 </footer>
+<script>
+// Motion is an enhancement: without JavaScript, or with reduced motion, everything shows at once.
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!still) document.documentElement.classList.add('anim');
+
+// The chain plays like a scene when it comes into view; Replay runs it again.
+const stage = document.querySelector('.stage');
+const replay = stage.querySelector('.replay');
+const play = () => { stage.classList.remove('play'); void stage.offsetWidth; stage.classList.add('play'); };
+if (!still) {
+  new IntersectionObserver((entries, o) => { if (entries[0].isIntersecting) { play(); o.disconnect(); } }, { threshold: .35 }).observe(stage);
+  replay.hidden = false;
+  replay.addEventListener('click', play);
+}
+
+// Sections ease in as they reach the viewport.
+const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+document.querySelectorAll('[data-reveal]').forEach((el) => io.observe(el));
+
+// Visible caption toggles; without JavaScript the player's own menu still offers the captions, on by default.
+const films = [...document.querySelectorAll('.film video')];
+for (const button of document.querySelectorAll('.cc')) {
+  const video = document.getElementById(button.dataset.video);
+  const track = video && video.textTracks[0];
+  if (!track) continue;
+  const sync = () => button.setAttribute('aria-pressed', String(track.mode === 'showing'));
+  button.addEventListener('click', () => { track.mode = track.mode === 'showing' ? 'hidden' : 'showing'; sync(); });
+  video.textTracks.addEventListener('change', sync);
+  sync();
+  button.hidden = false;
+}
+for (const video of films) video.addEventListener('play', () => films.forEach((other) => other !== video && other.pause()));
+</script>
 </body>
 </html>

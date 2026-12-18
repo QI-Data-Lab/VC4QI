@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Landing page in the QI Data Lab design, with the explainer films.** The page now uses the
+  films' visual language (BAM template palette, self-hosted Noto Sans under the OFL, cards
+  with a coloured edge, check chips, soft depth). The hero builds the reference-material
+  chain like a scene and checks it, with a Replay button; reduced motion shows the end state.
+  A films section embeds the two VC4QI films (the GS mark film is a research example with a
+  fictional GS body, manufacturer and product), with English captions on by default and a
+  visible caption toggle; the files are served by the QI Data Lab site on the same origin
+  (`/assets/video/`). The demos appear as illustrated scene cards, the six questions as
+  check nodes with the films' outcomes (accept, reject, not established), and status and
+  reading as end cards. The masthead and footer link back to the QI Data Lab, the GS tile
+  states that the GS case is a research example, and dark mode is kept. Illustrations come
+  from the films' set (`site/assets/ill/README.md`).
 - **Fork repository and Pages links.** README, documentation, site navigation, citation
   metadata and QR assets now point to `QI-Data-Lab/VC4QI` and
   `qi-data-lab.github.io/VC4QI`.
